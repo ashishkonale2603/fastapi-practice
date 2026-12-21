@@ -36,4 +36,16 @@ def sort_patients(sort_by: str = Query(..., description="Sort on the basis of He
         raise HTTPException(status_code=404, detail=f"Invalid field select from {valid_fields}")
 
     if order not in ['asc', 'desc']:
-        raise 
+        raise HTTPException(status_code=404, detail="Invalid select between asc and desc")
+
+    sort_order=''
+    if order=="desc":
+        sort_order=True
+    else:
+        sort_order=False
+
+    data=load_data()
+
+    sorted_data=sorted(data.values(), key=lambda x: x.get(sort_by,0), reverse=sort_order)
+
+    return sorted_data
