@@ -1,7 +1,37 @@
 from fastapi import FastAPI, Path, HTTPException, Query
+from pydantic import BaseModel, Field, computed_field
+from typing import Annotated, Literal
 import json
 
 app=FastAPI()
+
+class Patient(BaseModel):
+
+    id: Annotated[str, Field(..., description="ID of the Patient")]
+    name: Annotated[str, Field(..., description="Name of the Patient")]
+    city: Annotated[str, Field(..., description="City of the Patient")]
+    age: Annotated[int, Field(..., gt=0, lt=120,  description="Age of the Patient")]
+    gender: Annotated[Literal['Male', 'Female', 'Others'], Field(..., description="Gender of the Patient")]
+    height: Annotated[float, Field(..., gt=0, description="Age of the Patient in Mtr")]
+    weight: Annotated[float, Field(..., gt=0, description="Age of the Patient in Kg")]
+
+    @computed_field
+    @property
+    def bmi(self)-> float:
+        bmi=round(self.weight/(self.height**2), 2)
+        return bmi
+
+    @computed_field
+    @property
+    def verdict(self)-> str:
+        if self.bmi < 18.5:
+            return 'Underweight'
+        elif self.bmi < 25:
+            return 'Normal'
+        elif self.bmi < 30:
+            return 'Overweight'
+        else:
+            return 'Obese'
 
 def load_data():
     with open("patients.json",'r') as f:
