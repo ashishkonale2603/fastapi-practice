@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Path, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, computed_field
 from typing import Annotated, Literal
 import json
@@ -37,6 +38,10 @@ def load_data():
     with open("patients.json",'r') as f:
         data=json.load(f)
     return data
+
+def save_data(data):
+    with open('patients.json','w') as f:
+        json.dump(data, f)
 
 @app.get("/")
 def hello():
@@ -79,3 +84,15 @@ def sort_patients(sort_by: str = Query(..., description="Sort on the basis of He
     sorted_data=sorted(data.values(), key=lambda x: x.get(sort_by,0), reverse=sort_order)
 
     return sorted_data
+
+@app.post('/create')
+def create_patient(patient: Patient):
+    data=load_data()
+    if patient.id in data:
+        return HTTPException(status_code=400, detail='Patient already exist')
+
+    data[patient.id]=patient.model_dump(exclude=['id'])
+
+    save_data(data)
+    
+    return JSONResponse(status_code=201, content={'message':'Patient created successfully'})
