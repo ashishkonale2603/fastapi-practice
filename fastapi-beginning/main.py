@@ -96,3 +96,15 @@ def create_patient(patient: Patient):
     save_data(data)
     
     return JSONResponse(status_code=201, content={'message':'Patient created successfully'})
+
+@app.delete('/delete/{patient_id}')
+def delete_patient(patient_id):
+    data=load_data()
+
+    if patient_id not in data:
+            return HTTPException(status_code=400, detail='Patient not found')
+
+    del data[patient_id]
+    save_data(data)
+
+    return JSONResponse(status_code=200, content={'message':'patient deleted'})
