@@ -2,6 +2,7 @@ from fastapi import FastAPI, Path, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, computed_field
 from typing import Annotated, Literal, Optional
+import aiofiles
 import json
 
 app=FastAPI()
@@ -13,8 +14,8 @@ class Patient(BaseModel):
     city: Annotated[str, Field(..., description="City of the Patient")]
     age: Annotated[int, Field(..., gt=0, lt=120,  description="Age of the Patient")]
     gender: Annotated[Literal['male', 'female', 'others'], Field(..., description="Gender of the Patient")]
-    height: Annotated[float, Field(..., gt=0, description="Age of the Patient in Mtr")]
-    weight: Annotated[float, Field(..., gt=0, description="Age of the Patient in Kg")]
+    height: Annotated[float, Field(..., gt=0, description="Height of the Patient in Mtr")]
+    weight: Annotated[float, Field(..., gt=0, description="Weight of the Patient in Kg")]
 
     @computed_field
     @property
@@ -43,37 +44,37 @@ class PatientUpdate(BaseModel):
     height: Annotated[Optional[float], Field(default=None, gt=0)]
     weight: Annotated[Optional[float], Field(default=None, gt=0)]
 
-def load_data():
-    with open("patients.json",'r') as f:
-        data=json.load(f)
-    return data
+async def load_data():
+    async with aiofiles.open("patients.json",mode='r') as f:
+        content=await f.read()
+    return json.loads(content)
 
-def save_data(data):
-    with open('patients.json','w') as f:
-        json.dump(data, f)
+async def save_data(data):
+    async with aiofiles.open('patients.json',mode='w') as f:
+        await f.write(json.dumps(data))
 
 @app.get("/")
-def hello():
+async def hello():
     return {'message':'Patient Management System'}
 
 @app.get("/about")
-def about():
+async def about():
     return {'message':'A fully functional API to manage your patient records'}
 
 @app.get("/view")
-def view():
-    data=load_data()
+async def view():
+    data=await load_data()
     return data
 
 @app.get("/patient/{patient_id}")
-def view_patient(patient_id: str = Path(..., description="ID of the patient", example="P001")):
-    data=load_data()
+async def view_patient(patient_id: str = Path(..., description="ID of the patient", example="P001")):
+    data=await load_data()
     if patient_id in data:
         return data[patient_id]
     raise HTTPException(status_code=404, detail="Patient not found...")
 
 @app.get("/sort")
-def sort_patients(sort_by: str = Query(..., description="Sort on the basis of Height, Weight, BMI"), order: str=Query("asc", description="Sort in asc or desc", )):
+async def sort_patients(sort_by: str = Query(..., description="Sort on the basis of Height, Weight, BMI"), order: str=Query("asc", description="Sort in asc or desc", )):
     valid_fields=['height', 'weight', 'bmi']
 
     if sort_by not in valid_fields:
@@ -88,46 +89,46 @@ def sort_patients(sort_by: str = Query(..., description="Sort on the basis of He
     else:
         sort_order=False
 
-    data=load_data()
+    data=await load_data()
 
     sorted_data=sorted(data.values(), key=lambda x: x.get(sort_by,0), reverse=sort_order)
 
     return sorted_data
 
 @app.post('/create')
-def create_patient(patient: Patient):
-    data=load_data()
+async def create_patient(patient: Patient):
+    data=await load_data()
     if patient.id in data:
-        return HTTPException(status_code=400, detail='Patient already exist')
+        raise HTTPException(status_code=400, detail='Patient already exist')
 
     data[patient.id]=patient.model_dump(exclude=['id'])
 
-    save_data(data)
+    await save_data(data)
     
     return JSONResponse(status_code=201, content={'message':'Patient created successfully'})
 
 @app.delete('/delete/{patient_id}')
-def delete_patient(patient_id):
-    data=load_data()
+async def delete_patient(patient_id):
+    data=await load_data()
 
     if patient_id not in data:
-            return HTTPException(status_code=400, detail='Patient not found')
+            raise HTTPException(status_code=400, detail='Patient not found')
 
     del data[patient_id]
-    save_data(data)
+    await save_data(data)
 
     return JSONResponse(status_code=200, content={'message':'patient deleted'})
 
 @app.put('/edit/{patient_id}')
-def update_patient(patient_id: str, patient_udpate: PatientUpdate):
-    data=load_data()
+async def update_patient(patient_id: str, patient_update: PatientUpdate):
+    data=await load_data()
 
     if patient_id not in data:
-        return HTTPException(status_code=400, detail='Patient not found')
+        raise HTTPException(status_code=400, detail='Patient not found')
 
     existing_patient_info = data[patient_id]
 
-    updated_patient_info=patient_udpate.model_dump(exclude_unset=True)
+    updated_patient_info=patient_update.model_dump(exclude_unset=True)
 
     for key, value in updated_patient_info.items():
         existing_patient_info[key]=value
@@ -138,6 +139,6 @@ def update_patient(patient_id: str, patient_udpate: PatientUpdate):
     existing_patient_info= patient_pydantic_obj.model_dump(exclude='id')
 
     data[patient_id]=existing_patient_info
-    save_data(data)
+    await save_data(data)
 
     return JSONResponse(status_code=200, content={'message':'patient updated'})
