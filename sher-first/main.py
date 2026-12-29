@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Path, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator, computed_field
 import json
 
 app=FastAPI()
@@ -91,3 +92,36 @@ def paginate_students(
         "students":page_student,
         "total_students": len(student)
     }
+
+
+# Pydantic
+class Student(BaseModel):
+    id      : str = Field(..., examples=["S001"])
+    name    : str = Field(..., min_length=2, max_length=50)
+    age     : int = Field(..., gt=0, le=100)
+    course  : str = Field(..., max_length=50)
+    marks   : int = Field(..., ge=0, le=100)
+    email   : EmailStr
+
+    #Custom Rule : Name must contain only letters and spaces
+    @field_validator("name")#name=Kabir singh
+    @classmethod
+    def check_name(cls, value):
+        if not value.replace(" ", "").isalpha():
+            raise ValueError("Name must contain only letters and spaces")
+        
+        return value.title()
+
+    @computed_field
+    @property
+    def grade(self) -> str:
+        if self.marks >= 90:
+            return "A+"
+        elif self.marks >= 80:
+            return "A"
+        elif self.marks >= 70:
+            return "B"
+        elif self.marks >= 60:
+            return "C"
+        else:
+            return "F"
