@@ -67,3 +67,27 @@ def filter_students(course: str = Query(None, description='Enter course', exampl
             filtered_data[student_id]=info
 
     return filtered_data
+
+@app.get('/paginate')
+def paginate_students(
+        page: int = Query(1, ge=1, description='Enter page Number'),
+        limit: int = Query(2, ge=1, description='Enter Limit for page')
+    ):
+    data=load_data()
+
+    student = []
+    for student_id , info in data.items():
+        info['id'] = student_id
+        student.append(info)
+
+    start=(page-1) * limit
+    end=start + limit
+
+    page_student = student[start:end]
+
+    return {
+        "page": page,
+        "limit": limit,
+        "students":page_student,
+        "total_students": len(student)
+    }
