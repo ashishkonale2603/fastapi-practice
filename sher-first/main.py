@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Path, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator, computed_field
+from pydantic import BaseModel, Field, field_validator, computed_field, EmailStr
 import json
 
 app=FastAPI()
@@ -125,3 +125,15 @@ class Student(BaseModel):
             return "C"
         else:
             return "F"
+
+def save_data(data):
+    with open('students.json','w') as f:
+            json.dump(data,f)
+
+@app.post('/create')
+def create_student(student: Student):
+    data=load_data()
+    data[student.id]=student.model_dump(exclude='id')
+    save_data(data)
+
+    return {"message":"Student created"}
