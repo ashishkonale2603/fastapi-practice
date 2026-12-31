@@ -1,8 +1,17 @@
 from fastapi import FastAPI, Path, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator, computed_field, EmailStr
+from fastapi.middleware.cors import CORSMiddleware
 import json
 
 app=FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_headers=["*"],
+    allow_methods=["*"]
+)
 
 @app.get('/')
 def home():
